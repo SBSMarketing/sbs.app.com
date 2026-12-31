@@ -1,0 +1,6 @@
+{
+  "name": "OfficeCam",
+  "description": "Remote CCTV monitoring app with Camera Device Mode and Remote Viewer Mode using CameraX, WebRTC, and Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,373 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPairingCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isAuthorizedOnDevice(deviceId) {
+      let dev = get(/databases/$(database)/documents/devices/$(deviceId)).data;
+      return isSignedIn() && (dev.ownerId == request.auth.uid || request.auth.uid in dev.authorizedViewerUids);
+    }
+
+    function isOwnerOfDevice(deviceId) {
+      return isSignedIn() && get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- SCHEMA VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.preferredMode in ['UNSET', 'CAMERA', 'VIEWER'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCameraDevice(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 60 &&
+             data.platform == 'android' &&
+             data.cameraFacing in ['BACK', 'FRONT'] &&
+             data.status in ['OFFLINE', 'READY', 'STREAMING'] &&
+             isValidPairingCode(data.pairingCode) &&
+             data.authorizedViewerUids is list &&
+             data.authorizedViewerUids.size() >= 1 &&
+             data.authorizedViewerUids.size() <= 10 &&
+             data.authorizedViewerUids[0] is string &&
+             data.ownerId in data.authorizedViewerUids &&
+             data.pendingCommand in ['NONE', 'START', 'STOP', 'SWITCH_CAMERA'] &&
+             data.commandSeq is int && data.commandSeq >= 0 &&
+             (!('fcmTokenReady' in data) || data.fcmTokenReady is bool) &&
+             (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 32)) &&
+             isValidTimestamp(data.lastHeartbeat) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPairingCodeDoc(data) {
+      return isValidId(data.deviceId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 60 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPairingRequest(data) {
+      return isValidId(data.deviceId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.viewerUid is string && data.viewerUid.size() >= 1 && data.viewerUid.size() <= 128 &&
+             data.viewerName is string && data.viewerName.size() >= 1 && data.viewerName.size() <= 80 &&
+             isValidPairingCode(data.pairingCode) &&
+             data.status in ['PENDING', 'APPROVED', 'DENIED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSignalingSession(data) {
+      return isValidId(data.deviceId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.viewerUid is string && data.viewerUid.size() >= 1 && data.viewerUid.size() <= 128 &&
+             data.status in ['OFFERED', 'ANSWERED', 'CONNECTED', 'CLOSED'] &&
+             (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() <= 60000)) &&
+             (!('offerType' in data) || data.offerType == 'offer') &&
+             (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() <= 60000)) &&
+             (!('answerType' in data) || data.answerType == 'answer') &&
+             data.cameraFacing in ['BACK', 'FRONT'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidIceCandidate(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.viewerUid is string && data.viewerUid.size() >= 1 && data.viewerUid.size() <= 128 &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.role in ['CAMERA', 'VIEWER'] &&
+             data.sdpMid is string && data.sdpMid.size() <= 64 &&
+             data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 32 &&
+             data.candidate is string && data.candidate.size() >= 1 && data.candidate.size() <= 2048 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSecurityEvent(data) {
+      return isValidId(data.deviceId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.eventType in [
+               'STREAM_STARTED', 'STREAM_STOPPED', 'CAMERA_SWITCHED',
+               'VIEWER_PAIRED', 'VIEWER_REVOKED', 'PAIR_REQUESTED', 'CONNECTION_ERROR'
+             ] &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. USER PROFILES (Owner-Only PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'preferredMode', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidUserProfile(incoming()) &&
+                       isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'preferredMode', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 2. PAIRING CODES (Exact GET Lookup Only; Zero Enumeration) ---
+    match /pairing_codes/{code} {
+      allow get: if isSignedIn() && isValidPairingCode(code);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidPairingCode(code) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['deviceId', 'ownerId', 'deviceName', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['deviceId', 'ownerId', 'deviceName', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidPairingCodeDoc(incoming()) &&
+                       isOwnerOfDevice(incoming().deviceId);
+
+      allow update: if isValidPairingCodeDoc(incoming()) &&
+                       isSignedIn() &&
+                       isValidPairingCode(code) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().deviceId == existing().deviceId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'active', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidPairingCode(code) &&
+                       existing().ownerId == request.auth.uid;
+    }
+
+    // --- 3. CAMERA DEVICES (Owner + Authorized Paired Viewers) ---
+    match /devices/{deviceId} {
+      allow get: if isSignedIn() && isValidId(deviceId) &&
+                    (existing().ownerId == request.auth.uid || request.auth.uid in existing().authorizedViewerUids);
+
+      // Client queries MUST filter with .whereArrayContains("authorizedViewerUids", uid)
+      allow list: if isSignedIn() && request.auth.uid in resource.data.authorizedViewerUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(deviceId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().authorizedViewerUids.size() == 1 &&
+                       incoming().authorizedViewerUids[0] == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'deviceName', 'platform', 'cameraFacing', 'status',
+                         'pairingCode', 'authorizedViewerUids', 'pendingCommand',
+                         'commandSeq', 'lastHeartbeat', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'deviceName', 'platform', 'cameraFacing', 'status',
+                         'pairingCode', 'authorizedViewerUids', 'pendingCommand',
+                         'commandSeq', 'fcmTokenReady', 'appVersion',
+                         'lastHeartbeat', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCameraDevice(incoming());
+
+      allow update: if isValidCameraDevice(incoming()) &&
+                       isSignedIn() &&
+                       isValidId(deviceId) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().platform == existing().platform &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Tier 1: Camera Owner full non-immutable control
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'deviceName', 'cameraFacing', 'status', 'pairingCode',
+                            'authorizedViewerUids', 'pendingCommand', 'commandSeq',
+                            'fcmTokenReady', 'appVersion', 'lastHeartbeat', 'updatedAt'
+                          ])) ||
+                         // Tier 2: Authorized Paired Viewer can ONLY send control commands
+                         (request.auth.uid in existing().authorizedViewerUids &&
+                          incoming().commandSeq == existing().commandSeq + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'pendingCommand', 'commandSeq', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(deviceId) && existing().ownerId == request.auth.uid;
+
+      // --- 3a. PAIRING REQUESTS ---
+      match /pairing_requests/{viewerUid} {
+        allow get: if isSignedIn() && isValidId(deviceId) && isValidId(viewerUid) &&
+                      (existing().ownerId == request.auth.uid || request.auth.uid == viewerUid);
+
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(deviceId) &&
+                         isValidId(viewerUid) &&
+                         request.auth.uid == viewerUid &&
+                         incoming().deviceId == deviceId &&
+                         incoming().viewerUid == request.auth.uid &&
+                         incoming().status == 'PENDING' &&
+                         incoming().keys().hasAll(['deviceId', 'ownerId', 'viewerUid', 'viewerName', 'pairingCode', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['deviceId', 'ownerId', 'viewerUid', 'viewerName', 'pairingCode', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidPairingRequest(incoming()) &&
+                         exists(/databases/$(database)/documents/pairing_codes/$(incoming().pairingCode)) &&
+                         get(/databases/$(database)/documents/pairing_codes/$(incoming().pairingCode)).data.active == true &&
+                         get(/databases/$(database)/documents/pairing_codes/$(incoming().pairingCode)).data.deviceId == deviceId &&
+                         get(/databases/$(database)/documents/pairing_codes/$(incoming().pairingCode)).data.ownerId == incoming().ownerId;
+
+        allow update: if isValidPairingRequest(incoming()) &&
+                         isSignedIn() &&
+                         isValidId(deviceId) &&
+                         isValidId(viewerUid) &&
+                         existing().ownerId == request.auth.uid &&
+                         existing().status == 'PENDING' &&
+                         incoming().status in ['APPROVED', 'DENIED'] &&
+                         incoming().deviceId == existing().deviceId &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().viewerUid == existing().viewerUid &&
+                         incoming().pairingCode == existing().pairingCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(deviceId) && isValidId(viewerUid) &&
+                         (existing().ownerId == request.auth.uid || request.auth.uid == viewerUid);
+      }
+
+      // --- 3b. WEBRTC SIGNALING SESSIONS ---
+      match /sessions/{sessionId} {
+        allow get: if isSignedIn() && isValidId(deviceId) && isValidId(sessionId) &&
+                      (existing().ownerId == request.auth.uid || existing().viewerUid == request.auth.uid);
+
+        allow list: if isSignedIn() &&
+                       (resource.data.ownerId == request.auth.uid || resource.data.viewerUid == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(deviceId) &&
+                         isValidId(sessionId) &&
+                         incoming().deviceId == deviceId &&
+                         (incoming().ownerId == request.auth.uid || incoming().viewerUid == request.auth.uid) &&
+                         incoming().keys().hasAll(['deviceId', 'ownerId', 'viewerUid', 'status', 'cameraFacing', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'deviceId', 'ownerId', 'viewerUid', 'status',
+                           'offerSdp', 'offerType', 'answerSdp', 'answerType',
+                           'cameraFacing', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSignalingSession(incoming()) &&
+                         isAuthorizedOnDevice(deviceId) &&
+                         get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == incoming().ownerId &&
+                         incoming().viewerUid in get(/databases/$(database)/documents/devices/$(deviceId)).data.authorizedViewerUids;
+
+        allow update: if isValidSignalingSession(incoming()) &&
+                         isSignedIn() &&
+                         isValidId(deviceId) &&
+                         isValidId(sessionId) &&
+                         existing().status != 'CLOSED' &&
+                         incoming().deviceId == existing().deviceId &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().viewerUid == existing().viewerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Camera owner posts SDP offer, updates facing/status, or closes
+                           (existing().ownerId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'status', 'offerSdp', 'offerType', 'cameraFacing', 'updatedAt'
+                            ])) ||
+                           // Authorized viewer posts SDP answer, updates status, or closes
+                           (existing().viewerUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'status', 'answerSdp', 'answerType', 'updatedAt'
+                            ]))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(deviceId) && isValidId(sessionId) &&
+                         (existing().ownerId == request.auth.uid || existing().viewerUid == request.auth.uid);
+
+        // --- 3c. TRICKLE ICE CANDIDATES ---
+        match /candidates/{candidateId} {
+          allow get: if isSignedIn() && isValidId(deviceId) && isValidId(sessionId) && isValidId(candidateId) &&
+                        (existing().ownerId == request.auth.uid || existing().viewerUid == request.auth.uid);
+
+          allow list: if isSignedIn() &&
+                         (resource.data.ownerId == request.auth.uid || resource.data.viewerUid == request.auth.uid);
+
+          allow create: if isSignedIn() &&
+                           isValidId(deviceId) &&
+                           isValidId(sessionId) &&
+                           isValidId(candidateId) &&
+                           incoming().senderUid == request.auth.uid &&
+                           (incoming().ownerId == request.auth.uid || incoming().viewerUid == request.auth.uid) &&
+                           incoming().keys().hasAll(['ownerId', 'viewerUid', 'senderUid', 'role', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+                           incoming().keys().hasOnly(['ownerId', 'viewerUid', 'senderUid', 'role', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+                           isValidIceCandidate(incoming()) &&
+                           get(/databases/$(database)/documents/devices/$(deviceId)/sessions/$(sessionId)).data.ownerId == incoming().ownerId &&
+                           get(/databases/$(database)/documents/devices/$(deviceId)/sessions/$(sessionId)).data.viewerUid == incoming().viewerUid;
+
+          allow update: if false;
+
+          allow delete: if isSignedIn() && isValidId(deviceId) && isValidId(sessionId) && isValidId(candidateId) &&
+                           (existing().ownerId == request.auth.uid || existing().viewerUid == request.auth.uid);
+        }
+      }
+
+      // --- 3d. SECURITY AUDIT EVENTS ---
+      match /events/{eventId} {
+        allow get: if isSignedIn() && isValidId(deviceId) && isValidId(eventId) &&
+                      existing().ownerId == request.auth.uid;
+
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(deviceId) &&
+                         isValidId(eventId) &&
+                         incoming().deviceId == deviceId &&
+                         incoming().actorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['deviceId', 'ownerId', 'actorUid', 'eventType', 'message', 'createdAt']) &&
+                         incoming().keys().hasOnly(['deviceId', 'ownerId', 'actorUid', 'eventType', 'message', 'createdAt']) &&
+                         isValidSecurityEvent(incoming()) &&
+                         isAuthorizedOnDevice(deviceId) &&
+                         get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == incoming().ownerId;
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(deviceId) && isValidId(eventId) &&
+                         existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

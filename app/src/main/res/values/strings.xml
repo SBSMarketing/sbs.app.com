@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">OfficeCam</string>
+    <string name="app_subtitle">Remote CCTV</string>
+
+    <!-- Auth -->
+    <string name="auth_headline">OfficeCam</string>
+    <string name="auth_tagline">Encrypted peer-to-peer CCTV monitoring powered by WebRTC and CameraX.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_security_note">Access is restricted to authenticated and explicitly paired accounts.</string>
+
+    <!-- Navigation / Dashboard -->
+    <string name="mode_camera_title">Camera Device</string>
+    <string name="mode_camera_desc">Turn this phone into a live security camera with foreground service.</string>
+    <string name="mode_viewer_title">Remote Viewer</string>
+    <string name="mode_viewer_desc">Pair via code or QR and monitor live encrypted WebRTC feeds.</string>
+    <string name="dashboard_greeting">Control Center</string>
+    <string name="dashboard_devices_heading">Authorized Cameras</string>
+    <string name="dashboard_empty_title">No cameras paired yet</string>
+    <string name="dashboard_empty_body">Register this phone as a Camera Device or enter a 6-character pairing code from another OfficeCam unit.</string>
+    <string name="action_pair_camera">Pair Camera</string>
+    <string name="action_register_camera">Use as Camera</string>
+    <string name="action_open_viewer">Open Viewer</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_approve">Approve</string>
+    <string name="action_deny">Deny</string>
+    <string name="action_revoke">Revoke</string>
+    <string name="action_rotate_code">Rotate Code</string>
+    <string name="action_copy_code">Copy Code</string>
+    <string name="action_start_stream">Start Stream</string>
+    <string name="action_stop_stream">Stop Stream</string>
+    <string name="action_switch_camera">Switch Lens</string>
+
+    <!-- Camera Mode -->
+    <string name="camera_permission_title">Camera Permission Required</string>
+    <string name="camera_permission_body">OfficeCam needs explicit camera access to broadcast live video. Android\'s system privacy indicator remains visible whenever streaming is active.</string>
+    <string name="camera_grant_permission">Grant Camera Access</string>
+    <string name="camera_notification_channel_name">OfficeCam Live Stream</string>
+    <string name="camera_notification_channel_desc">Persistent notification shown while this device is actively broadcasting camera video.</string>
+    <string name="camera_notification_title">Camera Active • Streaming Live</string>
+    <string name="camera_notification_text">OfficeCam is broadcasting encrypted WebRTC video to authorized viewers.</string>
+    <string name="camera_notification_stop">Stop Streaming</string>
+    <string name="camera_status_live">CAMERA ACTIVE • LIVE</string>
+    <string name="camera_status_ready">STANDBY • READY</string>
+    <string name="camera_status_offline">OFFLINE</string>
+    <string name="camera_pairing_heading">Device Pairing Credentials</string>
+    <string name="camera_pending_requests">Pending Pairing Requests</string>
+    <string name="camera_authorized_viewers">Authorized Viewers</string>
+    <string name="camera_privacy_notice">Android camera privacy indicator active • No covert recording</string>
+
+    <!-- Viewer Mode -->
+    <string name="viewer_connecting">Negotiating WebRTC…</string>
+    <string name="viewer_connected">LIVE • ENCRYPTED</string>
+    <string name="viewer_reconnecting">Reconnecting…</string>
+    <string name="viewer_stopped">Stream Stopped</string>
+    <string name="viewer_waiting_camera">Waiting for camera device to broadcast…</string>
+    <string name="pair_dialog_title">Pair Camera Device</string>
+    <string name="pair_code_label">6-Character Pairing Code</string>
+    <string name="pair_scan_qr">Scan QR Code</string>
+    <string name="pair_manual_tab">Enter Code</string>
+    <string name="pair_submit">Send Pairing Request</string>
+
+    <!-- Settings / Security -->
+    <string name="security_title">Security &amp; Diagnostics</string>
+    <string name="fcm_status_title">Push Alerts (FCM)</string>
+    <string name="fcm_status_desc">Enable Firebase Cloud Messaging in Firebase Console to receive background motion/disconnect alerts. See README.md for setup steps.</string>
+</resources>

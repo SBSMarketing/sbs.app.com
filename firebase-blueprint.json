@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile and preferred OfficeCam operating mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User display name (1-80 chars)." },
+        "photoUrl": { "type": "string", "description": "Optional profile photo URL." },
+        "preferredMode": { "type": "string", "enum": ["UNSET", "CAMERA", "VIEWER"], "description": "Last selected operating mode." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated on write." }
+      },
+      "required": ["userId", "displayName", "preferredMode", "createdAt", "updatedAt"]
+    },
+    "CameraDevice": {
+      "title": "Camera Device",
+      "description": "Registered Android Camera Device record with authorized viewer list and live control state.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the camera owner." },
+        "deviceName": { "type": "string", "description": "Human-readable camera label (1-60 chars)." },
+        "platform": { "type": "string", "enum": ["android"], "description": "Device platform." },
+        "cameraFacing": { "type": "string", "enum": ["BACK", "FRONT"], "description": "Active camera lens facing direction." },
+        "status": { "type": "string", "enum": ["OFFLINE", "READY", "STREAMING"], "description": "Current camera broadcast status." },
+        "pairingCode": { "type": "string", "description": "Current 6-character uppercase alphanumeric pairing code." },
+        "authorizedViewerUids": { "type": "array", "description": "Bounded list (<= 10) of authorized viewer UIDs including ownerId." },
+        "pendingCommand": { "type": "string", "enum": ["NONE", "START", "STOP", "SWITCH_CAMERA"], "description": "Remote control command queued for the camera device." },
+        "commandSeq": { "type": "integer", "description": "Monotonic counter incremented per remote command." },
+        "fcmTokenReady": { "type": "boolean", "description": "Whether push alerts are configured on this device." },
+        "appVersion": { "type": "string", "description": "Installed OfficeCam version string." },
+        "lastHeartbeat": { "type": "string", "format": "date-time", "description": "Server timestamp of latest camera heartbeat." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated on write." }
+      },
+      "required": ["ownerId", "deviceName", "platform", "cameraFacing", "status", "pairingCode", "authorizedViewerUids", "pendingCommand", "commandSeq", "lastHeartbeat", "createdAt", "updatedAt"]
+    },
+    "PairingCode": {
+      "title": "Pairing Code",
+      "description": "Lookup document keyed by 6-char uppercase code. Direct get only; list forbidden to prevent enumeration.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "description": "Target camera device document ID." },
+        "ownerId": { "type": "string", "description": "Owner UID of the target camera device." },
+        "deviceName": { "type": "string", "description": "Display label of the camera device." },
+        "active": { "type": "boolean", "description": "Whether this pairing code is currently valid." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated on write." }
+      },
+      "required": ["deviceId", "ownerId", "deviceName", "active", "createdAt", "updatedAt"]
+    },
+    "PairingRequest": {
+      "title": "Pairing Request",
+      "description": "Pending pairing request submitted by an authenticated viewer holding a valid pairing code.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "description": "Target camera device document ID." },
+        "ownerId": { "type": "string", "description": "Owner UID of the target camera device." },
+        "viewerUid": { "type": "string", "description": "UID of the viewer requesting access." },
+        "viewerName": { "type": "string", "description": "Display name of the viewer requesting access." },
+        "pairingCode": { "type": "string", "description": "Active 6-char code presented by the viewer." },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "DENIED"], "description": "Approval state of the request." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated on write." }
+      },
+      "required": ["deviceId", "ownerId", "viewerUid", "viewerName", "pairingCode", "status", "createdAt", "updatedAt"]
+    },
+    "SignalingSession": {
+      "title": "WebRTC Signaling Session",
+      "description": "Private WebRTC SDP offer/answer exchange between an authorized viewer and a camera device.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "description": "Camera device document ID." },
+        "ownerId": { "type": "string", "description": "Camera owner UID (denormalized for flat rule checks)." },
+        "viewerUid": { "type": "string", "description": "Viewer UID (denormalized for flat rule checks)." },
+        "status": { "type": "string", "enum": ["OFFERED", "ANSWERED", "CONNECTED", "CLOSED"], "description": "Signaling lifecycle state." },
+        "offerSdp": { "type": "string", "description": "WebRTC SDP offer payload." },
+        "offerType": { "type": "string", "enum": ["offer"], "description": "SDP offer type." },
+        "answerSdp": { "type": "string", "description": "WebRTC SDP answer payload." },
+        "answerType": { "type": "string", "enum": ["answer"], "description": "SDP answer type." },
+        "cameraFacing": { "type": "string", "enum": ["BACK", "FRONT"], "description": "Camera lens direction reported by sender." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated on write." }
+      },
+      "required": ["deviceId", "ownerId", "viewerUid", "status", "cameraFacing", "createdAt", "updatedAt"]
+    },
+    "IceCandidate": {
+      "title": "ICE Candidate",
+      "description": "Trickle ICE candidate exchanged within an authorized WebRTC session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Camera owner UID (denormalized)." },
+        "viewerUid": { "type": "string", "description": "Viewer UID (denormalized)." },
+        "senderUid": { "type": "string", "description": "UID of the peer submitting this ICE candidate." },
+        "role": { "type": "string", "enum": ["CAMERA", "VIEWER"], "description": "Peer role." },
+        "sdpMid": { "type": "string", "description": "SDP media stream identification tag." },
+        "sdpMLineIndex": { "type": "integer", "description": "Index of the media description in the SDP." },
+        "candidate": { "type": "string", "description": "ICE candidate string." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on create." }
+      },
+      "required": ["ownerId", "viewerUid", "senderUid", "role", "sdpMid", "sdpMLineIndex", "candidate", "createdAt"]
+    },
+    "SecurityEvent": {
+      "title": "Security Event",
+      "description": "Audit log entry for camera streaming, pairing, and connection state changes.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "description": "Camera device document ID." },
+        "ownerId": { "type": "string", "description": "Camera owner UID." },
+        "actorUid": { "type": "string", "description": "UID of the user who triggered the event." },
+        "eventType": { "type": "string", "enum": ["STREAM_STARTED", "STREAM_STOPPED", "CAMERA_SWITCHED", "VIEWER_PAIRED", "VIEWER_REVOKED", "PAIR_REQUESTED", "CONNECTION_ERROR"], "description": "Type of security event." },
+        "message": { "type": "string", "description": "Short human-readable audit summary (<= 240 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on create." }
+      },
+      "required": ["deviceId", "ownerId", "actorUid", "eventType", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/CameraDevice" },
+      "description": "Registered camera devices scoped by ownerId and authorizedViewerUids."
+    },
+    "/pairing_codes/{code}": {
+      "schema": { "$ref": "#/entities/PairingCode" },
+      "description": "Exact-match pairing code lookup documents (list disabled)."
+    },
+    "/devices/{deviceId}/pairing_requests/{viewerUid}": {
+      "schema": { "$ref": "#/entities/PairingRequest" },
+      "description": "Viewer pairing requests validated against active pairing codes."
+    },
+    "/devices/{deviceId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SignalingSession" },
+      "description": "WebRTC SDP signaling sessions between authorized viewer and camera owner."
+    },
+    "/devices/{deviceId}/sessions/{sessionId}/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/IceCandidate" },
+      "description": "Trickle ICE candidates for an active WebRTC session."
+    },
+    "/devices/{deviceId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityEvent" },
+      "description": "Per-device audit log owned by camera owner."
+    }
+  }
+}
